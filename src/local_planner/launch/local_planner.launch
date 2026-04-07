@@ -1,8 +1,23 @@
 <launch>
 
-  <!-- <include file="$(find ps3joy)/launch/ps3.launch" /> -->
+  <arg name="useJoystick" default="false"/>
+  <arg name="useTerrainAnalysis" default="false"/>
+  <arg name="vehicleLength" default="0.6"/>
+  <arg name="vehicleWidth" default="0.6"/>
+  <arg name="checkRotObstacle" default="false"/>
+  <arg name="minRelZ" default="-0.5"/>
+  <arg name="maxRelZ" default="0.25"/>
+  <arg name="stateEstimationTopic" default="/state_estimation"/>
+  <arg name="registeredScanTopic" default="/registered_scan"/>
+  <arg name="cmdVelTopic" default="/cmd_vel"/>
 
-  <!--include file="$(find terrain_analysis)/launch/terrain_analysis.launch" /-->
+  <group if="$(arg useJoystick)">
+    <include file="$(find ps3joy)/launch/ps3.launch" />
+  </group>
+
+  <group if="$(arg useTerrainAnalysis)">
+    <include file="$(find terrain_analysis)/launch/terrain_analysis.launch" />
+  </group>
 
   <arg name="sensorOffsetX" default="0"/>
   <arg name="sensorOffsetY" default="0"/>
@@ -13,17 +28,19 @@
   <arg name="joyToSpeedDelay" default="2.0"/>
 
   <node pkg="local_planner" type="localPlanner" name="localPlanner" output="screen" required="true">
+    <remap from="/state_estimation" to="$(arg stateEstimationTopic)" />
+    <remap from="/registered_scan" to="$(arg registeredScanTopic)" />
     <param name="pathFolder" type="string" value="$(find local_planner)/paths" />
-    <param name="vehicleLength" type="double" value="0.6" />
-    <param name="vehicleWidth" type="double" value="0.6" />
+    <param name="vehicleLength" value="$(arg vehicleLength)" />
+    <param name="vehicleWidth" value="$(arg vehicleWidth)" />
     <param name="sensorOffsetX" value="$(arg sensorOffsetX)" />
     <param name="sensorOffsetY" value="$(arg sensorOffsetY)" />
     <param name="twoWayDrive" value="$(arg twoWayDrive)" />
     <param name="laserVoxelSize" type="double" value="0.05" />
     <param name="terrainVoxelSize" type="double" value="0.2" />
-    <param name="useTerrainAnalysis" type="bool" value="false" />
+    <param name="useTerrainAnalysis" value="$(arg useTerrainAnalysis)" />
     <param name="checkObstacle" type="bool" value="true" />
-    <param name="checkRotObstacle" type="bool" value="false" />
+    <param name="checkRotObstacle" value="$(arg checkRotObstacle)" />
     <param name="adjacentRange" type="double" value="3.5" />
     <param name="obstacleHeightThre" type="double" value="0.15" />
     <param name="groundHeightThre" type="double" value="0.1" />
@@ -31,8 +48,8 @@
     <param name="costScore" type="double" value="0.02" />
     <param name="useCost" type="bool" value="false" />
     <param name="pointPerPathThre" type="int" value="2" />
-    <param name="minRelZ" type="double" value="-0.5" />
-    <param name="maxRelZ" type="double" value="0.25" />
+    <param name="minRelZ" value="$(arg minRelZ)" />
+    <param name="maxRelZ" value="$(arg maxRelZ)" />
     <param name="maxSpeed" value="$(arg maxSpeed)" />
     <param name="dirWeight" type="double" value="0.02" />
     <param name="dirThre" type="double" value="90.0" />
@@ -55,6 +72,8 @@
   </node>
 
   <node pkg="local_planner" type="pathFollower" name="pathFollower" output="screen" required="true">
+    <remap from="/state_estimation" to="$(arg stateEstimationTopic)" />
+    <remap from="/cmd_vel" to="$(arg cmdVelTopic)" />
     <param name="sensorOffsetX" value="$(arg sensorOffsetX)" />
     <param name="sensorOffsetY" value="$(arg sensorOffsetY)" />
     <param name="pubSkipNum" type="int" value="1" />
