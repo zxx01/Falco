@@ -1,0 +1,64 @@
+<launch>
+
+  <arg name="stateEstimationTopic" default="/Odometry"/>
+  <arg name="registeredScanTopic" default="/cloud_registered"/>
+  <arg name="cmdVelTopic" default="/cmd_vel"/>
+
+  <arg name="useJoystick" default="false"/>
+  <arg name="useTerrainAnalysis" default="false"/>
+  <arg name="useWaypointExample" default="false"/>
+  <arg name="useRviz" default="true"/>
+
+  <arg name="sensorOffsetX" default="0"/>
+  <arg name="sensorOffsetY" default="0"/>
+  <arg name="vehicleLength" default="0.6"/>
+  <arg name="vehicleWidth" default="0.6"/>
+  <arg name="checkRotObstacle" default="false"/>
+  <arg name="twoWayDrive" default="false"/>
+  <arg name="maxSpeed" default="0.5"/>
+  <arg name="autonomyMode" default="true"/>
+  <arg name="autonomySpeed" default="0.5"/>
+  <arg name="joyToSpeedDelay" default="2.0"/>
+  <arg name="minRelZ" default="-0.5"/>
+  <arg name="maxRelZ" default="0.25"/>
+
+  <include file="$(find local_planner)/launch/local_planner.launch">
+    <arg name="useJoystick" value="$(arg useJoystick)" />
+    <arg name="useTerrainAnalysis" value="$(arg useTerrainAnalysis)" />
+    <arg name="vehicleLength" value="$(arg vehicleLength)" />
+    <arg name="vehicleWidth" value="$(arg vehicleWidth)" />
+    <arg name="checkRotObstacle" value="$(arg checkRotObstacle)" />
+    <arg name="sensorOffsetX" value="$(arg sensorOffsetX)" />
+    <arg name="sensorOffsetY" value="$(arg sensorOffsetY)" />
+    <arg name="twoWayDrive" value="$(arg twoWayDrive)" />
+    <arg name="maxSpeed" value="$(arg maxSpeed)" />
+    <arg name="autonomyMode" value="$(arg autonomyMode)" />
+    <arg name="autonomySpeed" value="$(arg autonomySpeed)" />
+    <arg name="joyToSpeedDelay" value="$(arg joyToSpeedDelay)" />
+    <arg name="minRelZ" value="$(arg minRelZ)" />
+    <arg name="maxRelZ" value="$(arg maxRelZ)" />
+    <arg name="stateEstimationTopic" value="$(arg stateEstimationTopic)" />
+    <arg name="registeredScanTopic" value="$(arg registeredScanTopic)" />
+    <arg name="cmdVelTopic" value="$(arg cmdVelTopic)" />
+  </include>
+
+  <group if="$(arg useWaypointExample)">
+    <include file="$(find waypoint_example)/launch/waypoint_example.launch" />
+  </group>
+
+  <group if="$(arg useRviz)">
+    <node launch-prefix="nice" pkg="rviz" type="rviz" name="rvizGA"
+          args="-d $(find vehicle_simulator)/rviz/vehicle_simulator.rviz" respawn="true"/>
+  </group>
+
+  <!-- 发布静态 TF：把 map (CMU全局) 和 camera_init (FAST_LIO全局) 绑定 -->
+  <!-- tf2_ros args="x y z yaw pitch roll frame_id child_frame_id" -->
+  <node pkg="tf2_ros" type="static_transform_publisher" name="map_to_camera_init"
+        args="0 0 0 0 0 0 map camera_init" />
+
+  <!-- 发布静态 TF：把 sensor/vehicle (CMU机体) 和 body (FAST_LIO机体) 绑定 -->
+  <!-- 注：具体看 CMU 导航包此时需要的是 sensor 还是 vehicle 坐标系 -->
+  <node pkg="tf2_ros" type="static_transform_publisher" name="body_to_sensor"
+        args="0 0 0 0 0 0 body sensor" />
+
+</launch>

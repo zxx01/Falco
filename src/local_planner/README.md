@@ -310,3 +310,71 @@
 - 机器人尺寸改了，但路径库没重生成
 
 建议每次只改 `1 ~ 2` 个参数，并固定测试路线反复对比。这样才能分清到底是哪一个参数在起作用。
+
+## 9. Deploying on a Real Robot with FAST-LIO
+
+仓库里增加了一个真机启动文件：
+
+- `launch/real_robot_fastlio.launch`
+
+它会：
+
+- 直接将 `localPlanner` 和 `pathFollower` 的输入话题重映射到 FAST-LIO 的输出话题，不需要额外 interface
+- 启动 `localPlanner` 与 `pathFollower`
+- 按参数决定是否启动 joystick、terrain analysis、waypoint example 和 RVIZ
+- 额外发布两条默认静态 TF，用于把 FAST-LIO 常见 frame 名接到本工程的 `map / sensor / vehicle` 命名习惯上
+
+典型启动方式：
+
+```bash
+roslaunch local_planner real_robot_fastlio.launch \
+  stateEstimationTopic:=/Odometry \
+  registeredScanTopic:=/cloud_registered \
+  cmdVelTopic:=/cmd_vel \
+  useJoystick:=false \
+  maxSpeed:=0.5 \
+  minRelZ:=-0.6 \
+  maxRelZ:=0.3
+```
+
+接入时请先确认：
+
+- `stateEstimationTopic` 是 `nav_msgs/Odometry`
+- `registeredScanTopic` 是已经注册到全局系中的 `sensor_msgs/PointCloud2`，不是机体系点云
+- `cmdVelTopic` 只改变输出话题名，不改变消息类型；`pathFollower` 发布的是 `geometry_msgs/TwistStamped`
+- 如果你给规划器的是车体中心位姿而不是雷达位姿，通常应将 `sensorOffsetX`、`sensorOffsetY` 设为 `0`
+- 如果 FAST-LIO 的坐标系或点云定义和本工程不一致，再考虑额外加一个适配层；标准 FAST-LIO 场景下一般不需要
+
+非常重要的限制：
+
+- `localPlanner` 不会读取 TF 来自动变换 `/state_estimation`、`/registered_scan`、`/way_point`、`/navigation_boundary` 或 `/added_obstacles`
+- 上述消息必须在数值上已经处于同一全局坐标系；仅仅 `frame_id` 名字能通过 TF 连起来，并不能替代数据本身的坐标对齐
+- 因此，如果 FAST-LIO 发布的是 `camera_init` 系，而 waypoint / boundary / added_obstacles 仍然按另一个全局系给数值，规划结果会直接出错
+
+关于 `real_robot_fastlio.launch` 中的静态 TF：
+
+- `map -> camera_init` 和 `body -> sensor` 主要用于 RVIZ 显示或兼容依赖 TF 的外围节点
+- 它们不会被 `localPlanner` 用来修正输入数据
+- 只有在这些 frame 在数值上本来就应该重合时，才能保持默认的单位变换
+- 如果你的 FAST-LIO `body` 与雷达 `sensor` 不重合，或 `camera_init` 与本工程 `map` 不应视为同一全局系，请修改或删除这两条静态 TF
+- 如果本项目或 FAST-LIO 使用的坐标系名称发生了变化，也必须同步修改发布静态 TF 的 launch 文件中的 frame 名；不能只改上游节点的 `frame_id` 而忘记更新这里。具体需要检查的 launch 文件主要有：
+  - `launch/real_robot_fastlio.launch`
+    这里要改 FAST-LIO 相关话题名，以及 `map -> camera_init`、`body -> sensor` 两条静态 TF 的 frame 名
+  - `launch/local_planner.launch`
+    这里要改本工程内部默认使用的 frame 名相关配置，例如 `sensor -> vehicle` 的静态 TF；如果你的本体命名不是 `sensor / vehicle`，这里也要同步调整
+  - 如果你还在用其他上游 launch 启动 FAST-LIO 本体、雷达驱动或 RVIZ goal 桥接节点，也要同步检查这些 launch 中发布的 `frame_id`、静态 TF 和 remap 是否与上述两处一致
+
+关于 waypoint / RVIZ 选点：
+
+- `waypoint_example` 默认以 `map` 为 `frame_id`
+- 本仓库的 `rviz_goal_to_waypoint.py` 可以保留 RVIZ goal 原始 `frame_id`
+- 但 `localPlanner` 当前只读取点的数值，不按 `header.frame_id` 做 TF 变换
+- 所以 waypoint 的数值必须与 `stateEstimationTopic` 的全局坐标定义一致；不要只改 frame 名而不改数值
+
+如果你的底盘控制器订阅的是 `geometry_msgs/Twist` 而不是 `geometry_msgs/TwistStamped`，仅靠 remap 还不够，还需要一个很薄的转换节点。
+
+首次真机调试建议：
+
+- 先把 `maxSpeed` 控制在 `0.4 ~ 0.6`
+- 优先调准 `sensorOffsetX`、`sensorOffsetY`、`minRelZ`、`maxRelZ`
+- 在空旷区域先调跟踪，再去障碍环境调规划

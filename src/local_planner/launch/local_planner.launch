@@ -104,6 +104,7 @@
     <param name="joyToSpeedDelay" value="$(arg joyToSpeedDelay)" />
   </node>
 
-  <node pkg="tf" type="static_transform_publisher" name="vehicleTransPublisher" args="-$(arg sensorOffsetX) -$(arg sensorOffsetY) 0 0 0 0 /sensor /vehicle 1000"/>
+  <node pkg="tf2_ros" type="static_transform_publisher" name="vehicleTransPublisher"
+        args="-$(arg sensorOffsetX) -$(arg sensorOffsetY) 0 0 0 0 sensor vehicle"/>
 
 </launch>

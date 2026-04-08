@@ -18,4 +18,5 @@
   <run_depend>sensor_msgs</run_depend>
   <run_depend>message_filters</run_depend>
   <run_depend>pcl_ros</run_depend>
+  <run_depend>tf2_ros</run_depend>
 </package>
