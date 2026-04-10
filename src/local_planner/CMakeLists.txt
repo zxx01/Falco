@@ -10,6 +10,9 @@ set(CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 find_package(catkin REQUIRED COMPONENTS
   roscpp
   std_msgs
+  geometry_msgs
+  nav_msgs
+  tf
   sensor_msgs
   pcl_ros
 )
@@ -24,6 +27,9 @@ catkin_package(
   CATKIN_DEPENDS
   roscpp
   std_msgs
+  geometry_msgs
+  nav_msgs
+  tf
   sensor_msgs
   pcl_ros
 )
@@ -51,12 +57,14 @@ link_directories(
 ## Declare executables
 add_executable(localPlanner src/localPlanner.cpp)
 add_executable(pathFollower src/pathFollower.cpp)
+add_executable(navGoalsSequentialPublisher src/navGoalsSequentialPublisher.cpp)
 
 ## Specify libraries to link a library or executable target against
 target_link_libraries(localPlanner ${catkin_LIBRARIES} ${PCL_LIBRARIES})
 target_link_libraries(pathFollower ${catkin_LIBRARIES} ${PCL_LIBRARIES})
+target_link_libraries(navGoalsSequentialPublisher ${catkin_LIBRARIES})
 
-install(TARGETS localPlanner pathFollower
+install(TARGETS localPlanner pathFollower navGoalsSequentialPublisher
   ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
   LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
   RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}

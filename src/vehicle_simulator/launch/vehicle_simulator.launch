@@ -1,5 +1,8 @@
 <launch>
 
+  <arg name="navGoalsFile" default="$(find local_planner)/goals/nav_goals_dili.txt"/>
+  <arg name="useNavGoalsPublisher" default="true"/>
+
   <arg name="sensorOffsetX" default="0"/>
   <arg name="sensorOffsetY" default="0"/>
   <arg name="vehicleHeight" default="0.75"/>
@@ -60,5 +63,16 @@
     <param name="InclFittingThre" value="$(arg InclFittingThre)" />
     <param name="maxIncl" value="$(arg maxIncl)" />
   </node>
+
+  <group if="$(arg useNavGoalsPublisher)">
+    <node pkg="local_planner" type="navGoalsSequentialPublisher" name="nav_goals_sequential_publisher" output="screen">
+      <param name="nav_goals_file" value="$(arg navGoalsFile)" />
+      <param name="state_estimation_topic" value="/state_estimation" />
+      <param name="waypoint_topic" value="/way_point" />
+      <param name="frame_id" value="map" />
+      <param name="reach_xy_tolerance" value="0.5" />
+      <param name="publish_rate" value="5.0" />
+    </node>
+  </group>
 
 </launch>

@@ -1,4 +1,6 @@
 <launch>
+  <arg name="navGoalsFile" default="$(find local_planner)/src/nav_goals_dili.txt"/>
+  <arg name="useNavGoalsPublisher" default="true"/>
 
   <arg name="stateEstimationTopic" default="/laser_odom_init"/>
   <arg name="registeredScanTopic" default="/registered_point_cloud"/>
@@ -49,6 +51,17 @@
   <group if="$(arg useRviz)">
     <node launch-prefix="nice" pkg="rviz" type="rviz" name="rvizGA"
           args="-d $(find vehicle_simulator)/rviz/vehicle_simulator.rviz" respawn="true"/>
+  </group>
+
+  <group if="$(arg useNavGoalsPublisher)">
+    <node pkg="local_planner" type="navGoalsSequentialPublisher" name="nav_goals_sequential_publisher" output="screen">
+      <param name="nav_goals_file" value="$(arg navGoalsFile)" />
+      <param name="state_estimation_topic" value="/laser_odom_init" />
+      <param name="waypoint_topic" value="/way_point" />
+      <param name="frame_id" value="map" />
+      <param name="reach_xy_tolerance" value="0.5" />
+      <param name="publish_rate" value="5.0" />
+    </node>
   </group>
 
   <!-- 发布静态 TF：把 map (CMU全局) 和 camera_init (FAST_LIO全局) 绑定 -->
