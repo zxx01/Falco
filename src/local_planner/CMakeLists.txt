@@ -75,7 +75,6 @@ install(TARGETS localPlanner pathFollower navGoalsSequentialPublisher
 
 catkin_install_python(PROGRAMS
   scripts/rviz_goal_to_waypoint.py
-  scripts/waypoint_interface_layer.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
