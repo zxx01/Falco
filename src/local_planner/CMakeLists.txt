@@ -13,6 +13,9 @@ find_package(catkin REQUIRED COMPONENTS
   geometry_msgs
   nav_msgs
   tf
+  tf2
+  tf2_ros
+  tf2_geometry_msgs
   sensor_msgs
   pcl_ros
 )
@@ -72,6 +75,7 @@ install(TARGETS localPlanner pathFollower navGoalsSequentialPublisher
 
 catkin_install_python(PROGRAMS
   scripts/rviz_goal_to_waypoint.py
+  scripts/waypoint_interface_layer.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 

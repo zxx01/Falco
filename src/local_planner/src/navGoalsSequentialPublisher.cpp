@@ -4,9 +4,19 @@
 #include <string>
 #include <vector>
 
+#include <Eigen/Core>
+
 #include <geometry_msgs/PointStamped.h>
 #include <nav_msgs/Odometry.h>
 #include <ros/ros.h>
+
+#include <tf2/LinearMath/Matrix3x3.h>
+#include <tf2/LinearMath/Quaternion.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/static_transform_broadcaster.h>
+#include <tf2_ros/transform_listener.h>
+
 
 struct NavGoal2D
 {
@@ -19,7 +29,7 @@ class NavGoalsSequentialPublisher
 {
 public:
   NavGoalsSequentialPublisher()
-      : nh_(), nh_private_("~"), has_odom_(false), current_goal_idx_(0), all_goals_done_(false),
+  : nh_(), nh_private_("~"), tf_listener_(tf_buffer_), has_odom_(false), current_goal_idx_(0), all_goals_done_(false),
         current_goal_sent_once_(false)
   {
     nh_private_.param<std::string>("nav_goals_file", nav_goals_file_, std::string(""));
@@ -76,7 +86,7 @@ public:
         publishCurrentGoal();
         current_goal_sent_once_ = true;
       }
-
+      
       checkAndAdvanceGoal();
       rate.sleep();
     }
@@ -138,13 +148,64 @@ private:
 
     const NavGoal2D& g = goals_[current_goal_idx_];
 
+    Eigen::Vector3d goal_in_actual;
+    transformPointFromReferenceToActual(Eigen::Vector3d(g.x, g.y, 0.0), goal_in_actual);
+
     geometry_msgs::PointStamped msg;
     msg.header.stamp = ros::Time::now();
     msg.header.frame_id = frame_id_;
-    msg.point.x = g.x;
-    msg.point.y = g.y;
+    msg.point.x = goal_in_actual.x();
+    msg.point.y = goal_in_actual.y();
     msg.point.z = 0.0;
     pub_waypoint_.publish(msg);
+  }
+
+  bool transformPointFromReferenceToActual(
+    const geometry_msgs::PointStamped& point_in_reference,
+    geometry_msgs::PointStamped& point_in_actual) const
+  {
+      if (point_in_reference.header.frame_id != reference_frame_)
+      {
+          ROS_WARN("[pnt_registration] transformPointFromReferenceToActual expects frame '%s', got "
+                  "'%s'.",
+                  reference_frame_.c_str(), point_in_reference.header.frame_id.c_str());
+          return false;
+      }
+
+      try
+      {
+          const geometry_msgs::TransformStamped transform =
+              tf_buffer_.lookupTransform(actual_frame_, reference_frame_, ros::Time(0));
+          tf2::doTransform(point_in_reference, point_in_actual, transform);
+          return true;
+      } catch (const tf2::TransformException& ex)
+      {
+          ROS_WARN("[pnt_registration] Failed to transform point from %s to %s: %s",
+                  reference_frame_.c_str(), actual_frame_.c_str(), ex.what());
+          return false;
+      }
+  }
+
+  bool transformPointFromReferenceToActual(
+    const Eigen::Vector3d& point_in_reference, Eigen::Vector3d& point_in_actual) const
+  {
+      geometry_msgs::PointStamped point_msg_in_reference;
+      point_msg_in_reference.header.frame_id = reference_frame_;
+      point_msg_in_reference.header.stamp = ros::Time(0);
+      point_msg_in_reference.point.x = point_in_reference.x();
+      point_msg_in_reference.point.y = point_in_reference.y();
+      point_msg_in_reference.point.z = point_in_reference.z();
+
+      geometry_msgs::PointStamped point_msg_in_actual;
+      if (!transformPointFromReferenceToActual(point_msg_in_reference, point_msg_in_actual))
+      {
+          return false;
+      }
+
+      point_in_actual.x() = point_msg_in_actual.point.x;
+      point_in_actual.y() = point_msg_in_actual.point.y;
+      point_in_actual.z() = point_msg_in_actual.point.z;
+      return true;
   }
 
   void checkAndAdvanceGoal()
@@ -193,6 +254,9 @@ private:
   ros::NodeHandle nh_;
   ros::NodeHandle nh_private_;
 
+  tf2_ros::Buffer tf_buffer_;
+  tf2_ros::TransformListener tf_listener_;
+
   ros::Subscriber sub_odom_;
   ros::Publisher pub_waypoint_;
 
@@ -200,6 +264,8 @@ private:
   std::string state_estimation_topic_;
   std::string waypoint_topic_;
   std::string frame_id_;
+  std::string reference_frame_ = "ref";
+  std::string actual_frame_ = "map";  
 
   double reach_xy_tolerance_;
   double publish_rate_;
