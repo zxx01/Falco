@@ -1,6 +1,6 @@
 <launch>
 
-  <arg name="navGoalsFile" default="$(find local_planner)/goals/nav_goals_dili.txt"/>
+  <arg name="navGoalsFile" default="$(find local_planner)/src/nav_goals_dili.txt"/>
   <arg name="useNavGoalsPublisher" default="true"/>
 
   <arg name="sensorOffsetX" default="0"/>
@@ -64,7 +64,7 @@
     <param name="maxIncl" value="$(arg maxIncl)" />
   </node>
 
-  <group if="$(arg useNavGoalsPublisher)">
+    <group if="$(arg useNavGoalsPublisher)">
     <node pkg="local_planner" type="navGoalsSequentialPublisher" name="nav_goals_sequential_publisher" output="screen">
       <param name="nav_goals_file" value="$(arg navGoalsFile)" />
       <param name="state_estimation_topic" value="/state_estimation" />

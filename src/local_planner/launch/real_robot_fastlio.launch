@@ -1,6 +1,4 @@
 <launch>
-  <arg name="navGoalsFile" default="$(find local_planner)/src/nav_goals_dili.txt"/>
-  <arg name="useNavGoalsPublisher" default="true"/>
 
   <arg name="stateEstimationTopic" default="/laser_odom_init"/>
   <arg name="registeredScanTopic" default="/registered_point_cloud"/>
@@ -9,6 +7,8 @@
   <arg name="useJoystick" default="false"/>
   <arg name="useTerrainAnalysis" default="false"/>
   <arg name="useWaypointExample" default="false"/>
+  <arg name="useWaypointInterface" default="true"/>
+  <arg name="useDecisionMoveCmdTest" default="false"/>
   <arg name="useRviz" default="true"/>
 
   <arg name="sensorOffsetX" default="0"/>
@@ -23,6 +23,13 @@
   <arg name="joyToSpeedDelay" default="2.0"/>
   <arg name="minRelZ" default="-0.3"/>
   <arg name="maxRelZ" default="0.25"/>
+
+  <arg name="rvizGoalTopic" default="/move_base_simple/goal"/>
+  <arg name="decisionMoveTopic" default="/decision/move_cmd"/>
+  <arg name="decisionYawTopic" default="/decision/yaw"/>
+  <arg name="decisionDistance" default="2.0"/>
+  <arg name="decisionMoveTestRate" default="2.0"/>
+  <arg name="decisionMoveTestStepDuration" default="3.0"/>
 
   <include file="$(find local_planner)/launch/local_planner.launch">
     <arg name="useJoystick" value="$(arg useJoystick)" />
@@ -48,12 +55,31 @@
     <include file="$(find waypoint_example)/launch/waypoint_example.launch" />
   </group>
 
-  <group if="$(arg useRviz)">
-    <node launch-prefix="nice" pkg="rviz" type="rviz" name="rvizGA"
-          args="-d $(find vehicle_simulator)/rviz/vehicle_simulator.rviz" respawn="true"/>
+  <group if="$(arg useWaypointInterface)">
+    <node pkg="local_planner" type="waypoint_interface_layer.py" name="waypoint_interface_layer" output="screen">
+      <param name="waypoint_topic" value="/way_point" />
+      <param name="state_estimation_topic" value="$(arg stateEstimationTopic)" />
+      <param name="enable_rviz_input" value="true" />
+      <param name="rviz_goal_topic" value="$(arg rvizGoalTopic)" />
+      <param name="enable_decision_input" value="true" />
+      <param name="decision_move_topic" value="$(arg decisionMoveTopic)" />
+      <param name="enable_decision_yaw_input" value="false" />
+      <param name="decision_yaw_topic" value="$(arg decisionYawTopic)" />
+      <param name="decision_distance_m" value="$(arg decisionDistance)" />
+    </node>
   </group>
 
-  <group if="$(arg useNavGoalsPublisher)">
+  <group if="$(arg useDecisionMoveCmdTest)">
+    <node pkg="local_planner" type="decision_move_cmd_test_publisher.py" name="decision_move_cmd_test_publisher" output="screen">
+      <param name="decision_move_topic" value="$(arg decisionMoveTopic)" />
+      <param name="publish_rate_hz" value="$(arg decisionMoveTestRate)" />
+      <param name="distance_m" value="$(arg decisionDistance)" />
+      <param name="step_duration_sec" value="$(arg decisionMoveTestStepDuration)" />
+      <rosparam param="yaw_sequence_rad">[0.0, 0.5, -0.5, 1.0, -1.0]</rosparam>
+    </node>
+  </group>
+
+  <!-- <group if="$(arg useNavGoalsPublisher)">
     <node pkg="local_planner" type="navGoalsSequentialPublisher" name="nav_goals_sequential_publisher" output="screen">
       <param name="nav_goals_file" value="$(arg navGoalsFile)" />
       <param name="state_estimation_topic" value="/laser_odom_init" />
@@ -62,6 +88,11 @@
       <param name="reach_xy_tolerance" value="0.5" />
       <param name="publish_rate" value="5.0" />
     </node>
+  </group> -->
+
+  <group if="$(arg useRviz)">
+    <node launch-prefix="nice" pkg="rviz" type="rviz" name="rvizGA"
+          args="-d $(find vehicle_simulator)/rviz/vehicle_simulator.rviz" respawn="true"/>
   </group>
 
   <!-- 发布静态 TF：把 map (CMU全局) 和 camera_init (FAST_LIO全局) 绑定 -->
