@@ -30,7 +30,7 @@ class NavGoalsSequentialPublisher
 public:
   NavGoalsSequentialPublisher()
   : nh_(), nh_private_("~"), tf_listener_(tf_buffer_), has_odom_(false), current_goal_idx_(0), all_goals_done_(false),
-        current_goal_sent_once_(false)
+        current_goal_sent_once_(false), goals_transformed_(false)
   {
     nh_private_.param<std::string>("nav_goals_file", nav_goals_file_, std::string(""));
     nh_private_.param<std::string>("state_estimation_topic", state_estimation_topic_, std::string("/state_estimation"));
@@ -77,6 +77,13 @@ public:
 
       if (!has_odom_ || all_goals_done_)
       {
+        rate.sleep();
+        continue;
+      }
+
+      if (!goals_transformed_)
+      {
+        goals_transformed_ = transformAllGoalsToActualFrame();
         rate.sleep();
         continue;
       }
@@ -139,6 +146,35 @@ private:
     has_odom_ = true;
   }
 
+  bool transformAllGoalsToActualFrame()
+  {
+    for (size_t i = 0; i < goals_.size(); ++i)
+    {
+      NavGoal2D& g = goals_[i];
+      Eigen::Vector3d goal_in_actual;
+      if (!transformPointFromReferenceToActual(
+            Eigen::Vector3d(g.x, g.y, 0.0), goal_in_actual))
+      {
+        ROS_WARN_THROTTLE(1.0,
+                          "Failed to transform goal %zu/%zu from %s to %s, will retry preparing all goals.",
+                          i + 1,
+                          goals_.size(),
+                          reference_frame_.c_str(),
+                          actual_frame_.c_str());
+        return false;
+      }
+
+      g.x = goal_in_actual.x();
+      g.y = goal_in_actual.y();
+    }
+
+    ROS_INFO("Prepared %zu goals in actual frame '%s' from reference frame '%s'.",
+             goals_.size(),
+             actual_frame_.c_str(),
+             reference_frame_.c_str());
+    return true;
+  }
+
   void publishCurrentGoal()
   {
     if (current_goal_idx_ >= goals_.size())
@@ -148,14 +184,11 @@ private:
 
     const NavGoal2D& g = goals_[current_goal_idx_];
 
-    Eigen::Vector3d goal_in_actual;
-    transformPointFromReferenceToActual(Eigen::Vector3d(g.x, g.y, 0.0), goal_in_actual);
-
     geometry_msgs::PointStamped msg;
     msg.header.stamp = ros::Time::now();
     msg.header.frame_id = frame_id_;
-    msg.point.x = goal_in_actual.x();
-    msg.point.y = goal_in_actual.y();
+    msg.point.x = g.x;
+    msg.point.y = g.y;
     msg.point.z = 0.0;
     pub_waypoint_.publish(msg);
   }
@@ -216,6 +249,7 @@ private:
     }
 
     const NavGoal2D& g = goals_[current_goal_idx_];
+
     const double dx = curr_x_ - g.x;
     const double dy = curr_y_ - g.y;
     const double xy_dist = std::sqrt(dx * dx + dy * dy);
@@ -279,6 +313,7 @@ private:
   size_t current_goal_idx_;
   bool all_goals_done_;
   bool current_goal_sent_once_;
+  bool goals_transformed_;
 };
 
 int main(int argc, char** argv)
