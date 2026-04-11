@@ -1,5 +1,5 @@
 <launch>
-  <arg name="navGoalsFile" default="$(find local_planner)/src/nav_goals_dili.txt"/>
+  <arg name="navGoalsFile" default="$(find local_planner)/goals/nav_goals_river.txt"/>
   <arg name="useNavGoalsPublisher" default="true"/>
 
   <arg name="stateEstimationTopic" default="/laser_odom_init"/>
