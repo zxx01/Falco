@@ -1,8 +1,8 @@
 <launch>
   <arg name="navGoalsFile" default="$(find local_planner)/goals/nav_goals_river.txt"/>
-  <arg name="useNavGoalsPublisher" default="true"/>
+  <arg name="useNavGoalsPublisher" default="false"/>
 
-  <arg name="stateEstimationTopic" default="/laser_odom_init"/>
+  <arg name="stateEstimationTopic" default="/Odometry"/>
   <arg name="registeredScanTopic" default="/registered_point_cloud"/>
   <arg name="cmdVelTopic" default="/cmd_vel"/>
 
